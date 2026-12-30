@@ -1,0 +1,48 @@
+# macOS users (Docker Desktop socket is under ~/.docker/run/docker.sock):
+#   DOCKER_SOCKET="$HOME/.docker/run/docker.sock" docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: codeforge-db
+    environment:
+      POSTGRES_USER: codeforge
+      POSTGRES_PASSWORD: codeforge
+      POSTGRES_DB: codeforge
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codeforge -d codeforge"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    container_name: codeforge-api
+    ports:
+      - "8002:8002"
+    environment:
+      DATABASE_URL: postgresql+psycopg://codeforge:codeforge@db:5432/codeforge
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build: .
+    container_name: codeforge-worker
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://codeforge:codeforge@db:5432/codeforge
+      WORKER_POOL_SIZE: ${WORKER_POOL_SIZE:-4}
+    volumes:
+      # Socket is mounted at /var/run/docker.sock inside the Linux container
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
