@@ -68,6 +68,7 @@ Each submission runs in a **brand-new, disposable container** with no host files
 - Problems define `input` (stdin) and `expected_output` (stdout, whitespace-normalized per line).
 - Seeded problems (`a-plus-b`, `valid-palindrome`, `max-subarray`, `fibonacci`) include **public sample test cases** and **hidden test cases**.
 - `GET /api/v1/problems/{slug}` returns only `is_sample = true` cases plus `total_test_cases` — **hidden test inputs are never sent to clients** (tested explicitly in `tests/test_api_queue.py`).
+- Inside the sandbox, the harness loads `cases.json` into parent-process memory and **immediately deletes `cases.json` from `/tmp` (`os.unlink`)** before spawning any user-code subprocess. Submissions receive only each case's `input` via stdin; `expected_output` lives only in the parent harness's memory (user code cannot read it off tmpfs, and `ptrace` is blocked by Docker's default seccomp profile plus `cap_drop=["ALL"]`).
 - Fail-fast judging: execution stops on the first non-AC test to save compute.
 
 ## Why `FOR UPDATE SKIP LOCKED` for the Job Queue?
