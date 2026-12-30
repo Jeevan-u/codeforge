@@ -33,6 +33,10 @@ def oom_kill_count() -> int:
 def main() -> None:
     with open("/tmp/cases.json", "r", encoding="utf-8") as f:
         cases = json.load(f)
+    # Remove cases (including expected_output for hidden tests) from tmpfs BEFORE running
+    # user code. `cases` stays only in this parent process's memory; each user submission
+    # runs in a fresh `execve` subprocess and receives only `case["input"]` via stdin.
+    os.unlink("/tmp/cases.json")
 
     default_tl_ms = 2000
     results = []
