@@ -85,7 +85,7 @@ Instead of adding Redis/RabbitMQ just to hold job IDs, jobs live in the same Pos
    - `FOR UPDATE` locks the chosen row so other workers can't claim it.
    - `SKIP LOCKED` lets other workers **skip locked rows and grab the next available job** instead of waiting in a queue of locks — N workers process N different jobs concurrently without double-claiming.
    - Row status is updated to `RUNNING` and transaction committed immediately (lock held only for milliseconds, **not** during the whole sandbox run).
-   - A partial index on `(status, id) WHERE status = 'QUEUED'` keeps queue polling fast even with millions of historical completed submissions.
+   - A partial index `ix_submissions_queued_poll` on `(status, id) WHERE status = 'QUEUED'` (created in Alembic migration `0001`) keeps queue polling fast even with millions of historical completed submissions, because the index only ever contains currently queued rows.
 3. **Crash-safe recovery with stale-age guard:** on startup workers requeue only `RUNNING` jobs older than `stale_after_sec` (120s) — so a restarting worker never steals or double-runs a job currently executing on a healthy peer worker.
 
 ## API Endpoints
